@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MUN Attendance</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .tabs { margin-bottom: 20px; }
+    .tab { display: inline-block; margin-right: 10px; padding: 8px 12px; background: #eee; cursor: pointer; border-radius: 6px; }
+    .tab.active { background: #ccc; font-weight: bold; }
+    .committee { display: none; }
+    .committee.active { display: block; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    button { margin-top: 10px; padding: 8px 12px; }
+  </style>
+</head>
+<body>
+  <h1>MUN Attendance Tracker</h1>
+
+  <div class="tabs">
+    <span class="tab active" data-committee="G8">G8</span>
+    <span class="tab" data-committee="G14">G14</span>
+    <span class="tab" data-committee="G20">G20</span>
+    <span class="tab" data-committee="GSO">GSO</span>
+    <span class="tab" data-committee="GMC">GMC</span>
+  </div>
+
+  <div id="committees"></div>
+  <button onclick="exportCSV()">Export All</button>
+
+  <script>
+    const committees = ["G8", "G14", "G20", "GSO", "GMC"];
+    let data = {};
+
+    async function loadCommittee(c) {
+      const res = await fetch(`/api/attendance/${c}`);
+      data[c] = await res.json();
+      renderCommittee(c);
+    }
+
+    function renderCommittee(c) {
+      let div = document.createElement("div");
+      div.className = "committee" + (c === "G8" ? " active" : "");
+      div.id = c;
+
+      let html = `<h2>${c}</h2><table><tr><th>Delegate</th><th>Day 1</th><th>Day 2</th></tr>`;
+      data[c].forEach((d,i) => {
+        html += `<tr>
+          <td>${d.delegate}</td>
+          <td><input type="checkbox" ${d.day1 ? "checked":""} onchange="toggle('${c}',${i},'day1',this.checked)"></td>
+          <td><input type="checkbox" ${d.day2 ? "checked":""} onchange="toggle('${c}',${i},'day2',this.checked)"></td>
+        </tr>`;
+      });
+      html += `</table><button onclick="saveCommittee('${c}')">Save ${c}</button>`;
+      div.innerHTML = html;
+
+      const existing = document.getElementById(c);
+      if (existing) existing.remove();
+      document.getElementById("committees").appendChild(div);
+    }
+
+    function toggle(c,i,day,val) {
+      data[c][i][day] = val;
+    }
+
+    async function saveCommittee(c) {
+      await fetch(`/api/attendance/${c}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data[c])
+      });
+      alert(`Attendance saved for ${c}`);
+    }
+
+    async function exportCSV() {
+      window.location.href = "/api/export";
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".committee").forEach(div => div.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.committee).classList.add("active");
+      });
+    });
+
+    // Load all committees
+    committees.forEach(c => loadCommittee(c));
+  </script>
+</body>
+</html>
